@@ -1,238 +1,140 @@
-# Minddeck
-Monorepo for Minddeck — an AI‑powered spaced‑repetition flashcard system for Web and Mobile.
-👉 Looking for the product overview?
-Check the MindDeck MVP one‑pager.
-**Apps**
-- **Server** — Express + TypeScript + Mongoose + JWT (apps/server)
-- **Web** — Next.js + Tailwind + AI card generation (apps/web)
-- **Mobile** — Expo / React Native (apps/mobile)
-- **Shared** — Types + tiny HTTP client (packages/shared-*)
+<div align="center">
 
-## 1) Prerequisites
+# MindDeck
 
-- Node.js 18+ (node -v)
-- npm 9+ (npm -v)
-- MongoDB
-  - Local: MongoDB Community at mongodb://127.0.0.1:27017, or
-  - Cloud: Atlas free-tier (with DB user + allowed IP)
+**Your personal deck of knowledge.**
 
-- Windows users: use PowerShell (all commands below have Windows-safe versions)
+Turn study materials into flashcards. Remember more with spaced repetition.
 
-## 2) Clone & Install
-```powershell
-git clone <your_repo_url> Minddeck
-cd Minddeck
+[Overview](#overview) · [Get started](#getting-started) · [API](#api-at-a-glance) · [Architecture](#architecture)
+
+</div>
+
+---
+
+## Overview
+
+MindDeck is a web and mobile learning project that combines AI-assisted flashcard creation with SM-2 spaced repetition. Create decks, generate questions from text or documents, and work through cards when they are due.
+
+**What it does**
+
+- **Generate flashcards** from text, PDF, or DOCX study materials.
+- **Review intelligently** with an SM-2-inspired due-card queue.
+- **Organize knowledge** using decks and editable question/answer cards.
+- **Keep progress** using authenticated accounts and MongoDB storage.
+- **Study across platforms** with a Next.js web app and Expo-based mobile app.
+
+> **Deployment:** The web app and API are separate services. AI features require a configured API key on the backend. Availability depends on the active deployments and provider quota.
+
+## Architecture
+
+```text
+Next.js web app          Expo / React Native app
+        \                      /
+         \                    /
+           Express + TypeScript API
+             |             |
+       MongoDB Atlas    AI provider
+             |
+         Decks, cards, reviews
+
+Shared packages: types + API client
+```
+
+| Layer | Technology |
+| --- | --- |
+| Web | Next.js, React, Tailwind CSS |
+| Mobile | Expo, React Native |
+| API | Express, TypeScript, JWT |
+| Persistence | MongoDB, Mongoose |
+| Learning | SM-2-style spaced repetition |
+| AI | Configurable backend model API |
+
+## Getting started
+
+**Requirements:** Node.js, npm, and MongoDB (local or Atlas).
+
+```bash
+git clone https://github.com/Tuguldurs526/MindDeck.git
+cd MindDeck
 npm install
 ```
 
-## 3) Environments
-**Server** (apps/server/.env)
-Copy the template:
+Configure the server environment:
+
 ```powershell
-copy apps\server\.env.example apps\server\.env
+Copy-Item apps/server/.env.example apps/server/.env
 ```
 
-Then edit:
-``` ini
-PORT=5000
+Set `MONGO_URI`, a strong `JWT_SECRET`, and `CORS_ORIGINS` in `apps/server/.env`. For AI generation, set the provider variables specified in the [current environment template](apps/server/.env.example). Never commit secrets.
 
-# Local Mongo (recommended for dev)
-MONGO_URI=mongodb://127.0.0.1:27017/minddeck
+Configure the web app:
 
-# Replace with random 32+ byte hex
-JWT_SECRET=<your-secret>
-
-# Web + mobile allowed origins during dev
-CORS_ORIGINS=http://localhost:3000,http://localhost:8081
-
-# Optional: skip rate-limit during dev
-SKIP_AUTH_RATE_LIMIT=true
-AUTH_RATE_WINDOW_MS=600000
-AUTH_RATE_MAX=100
-
-# OpenAI model + API key
-OPENAI_API_KEY=<your-key>
-OPENAI_MODEL=gpt-4.1-mini
-``` 
-Generate a secure JWT secret:
 ```powershell
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+Copy-Item apps/web/.env.local.example apps/web/.env.local
 ```
-**Web**(apps/web/.env.local)
-```powershell
-copy apps\web\.env.local.example apps\web\.env.local
-```
-Ensure:
-```ini
-NEXT_PUBLIC_API_URL=http://localhost:5000
-```
-**Mobile**
-apps/mobile/app.json uses:
-```ini
-apps/mobile/app.json uses:
-expo.extra.API_URL = "http://localhost:5000"
-If running on a physical phone, update this to your machine's LAN IP.
-```
-## 4) Run (development)
-From **repo root**:
-```powershell
-npm run dev
-```
-This starts:
-| APP       | URL                     |
-|-----------|-------------------------------|
-| App URL   | [http://localhost:5000](http://localhost:5000) |
-| Web       | [http://localhost:3000](http://localhost:3000) |
-| Mobile    | Expo Dev Tools + QR Code       |
 
-## 5) Quick Smoke Test (No Postman Required)
-```powershell
-$API = "http://localhost:5000"
-
-# 1) Health
-Invoke-RestMethod -Method Get -Uri "$API/api/health"
-
-# 2) Register/login
-```try {
-  $reg = Invoke-RestMethod -Method Post -Uri "$API/auth/register" -ContentType "application/json" -Body '{"username":"tugo","email":"tugo@test.com","password":"Passw0rd!"}'
-  $token = $reg.token
-} catch {
-  $login = Invoke-RestMethod -Method Post -Uri "$API/auth/login" -ContentType "application/json" -Body '{"email":"tugo@test.com","password":"Passw0rd!"}'
-  $token = $login.token
-}
-$headers = @{ Authorization = "Bearer " + $token }
-
-# 3) Create deck
-$deck = Invoke-RestMethod -Method Post -Uri "$API/decks" -Headers $headers -ContentType "application/json" -Body '{"title":"Algorithms"}'
-$deckId = $deck._id
-
-# 4) Create card
-$body = @{ front = "What is Big-O?"; back = "Upper bound"; deckId = $deckId } | ConvertTo-Json
-$card = Invoke-RestMethod -Method Post -Uri "$API/cards" -Headers $headers -ContentType "application/json" -Body $body
-$cardId = $card._id
-
-# 5) List/update/delete
-Invoke-RestMethod -Method Get -Uri "$API/cards/$deckId" -Headers $headers | ConvertTo-Json -Depth 5
-Invoke-RestMethod -Method Put -Uri "$API/cards/$cardId" -Headers $headers -ContentType "application/json" -Body '{"back":"Asymptotic upper bound"}'
-Invoke-RestMethod -Method Delete -Uri "$API/cards/$cardId" -Headers $headers
-Invoke-RestMethod -Method Delete -Uri "$API/decks/$deckId" -Headers $headers
-```
-## 6) API Overview
-**Auth**
-``` pgsql
-POST /auth/register        { username, email, password }
-POST /auth/login           { email, password }
-```
-Auth header for all protected routes:
-```makefile
-Authorization: Bearer <token>
-```
-**Decks**
+Set `NEXT_PUBLIC_API_URL=http://localhost:5000` in the web environment, then start the services:
 
 ```bash
-POST   /decks              { title }                    -> deck
-GET    /decks              ?page&limit                  -> [deck]
-GET    /decks/:id                                       -> deck
-DELETE /decks/:id                                       -> OK
+npm run dev:server
+npm run dev:web
 ```
-**Cards**
-```bash
-POST   /cards              { front, back, deckId }      -> card
-GET    /cards/:deckId                                   -> [card]
-PUT    /cards/:id         { front?, back? }             -> card
-DELETE /cards/:id                                       -> OK
+
+The server typically runs on port **5000** and the web app on **3000**. To start the mobile app, run `npm run dev:mobile` and set its API URL to a reachable host (use your computer's LAN IP when testing on a physical device).
+
+## API at a glance
+
+| Area | Endpoints |
+| --- | --- |
+| Authentication | `POST /auth/register`, `POST /auth/login` |
+| Decks | `GET /decks`, `POST /decks`, `GET /decks/:id`, `DELETE /decks/:id` |
+| Cards | `POST /cards`, `GET /cards/:deckId`, `PUT /cards/:id`, `DELETE /cards/:id` |
+| Reviews | `GET /reviews/queue`, `POST /reviews/answer` |
+| AI | `POST /ai/generate`, `POST /ai/upload` |
+| Health | `GET /api/health` |
+
+Protected routes require `Authorization: Bearer <token>`. Document uploads use multipart form data. See the server source for request validation and the latest response contract.
+
+## Repository layout
+
+```text
+apps/
+  web/              Next.js frontend
+  server/           Express API
+  mobile/           Expo application
+packages/
+  shared-types/     Shared schemas and types
+  shared-api/       Shared HTTP client
+docs/               Project documentation
 ```
-**Reviews (SM‑2 scheduling system)**
+
+## Development
+
 ```bash
-GET    /reviews/queue?deckId=abc&limit=10   -> next due cards
-POST   /reviews/answer { cardId, quality }   -> updates intervals
-```
-AI-powered extraction:
-```bash
-POST /ai/generate        { text }
-POST /ai/upload          multipart/form-data (PDF / DOCX)
-```
-## 7) Repo Scripts
-From root:
-```bash
-npm run dev
 npm run dev:server
 npm run dev:web
 npm run dev:mobile
+npm run test -w apps/server
+npm run build -w apps/server
 ```
-Server-specific:
-```bash
-npm run dev
-npm run build
-npm start
-```
-## 8) Project Structure
-```csharp
-Minddeck/
-├─ apps/
-│  ├─ server/            # Express API (TS, ESM)
-│  ├─ web/               # Next.js + Tailwind
-│  └─ mobile/            # Expo (RN)
-├─ packages/
-│  ├─ shared-types/      # zod shared types
-│  └─ shared-api/        # tiny fetch client + token store
-├─ docs/
-│  └─ mvp-one-pager.md
-├─ .vscode/
-├─ tsconfig.base.json
-└─ .editorconfig
-```
-## 9) Common Issues
 
-- Server not responding → start via npm run dev
-- Mongo connect fail → ensure MongoDB is running
-- 401 → missing JWT header
-- 403 → accessing another user’s deck
-- 429 (auth) → restart server if rate-limited
-- CORS issues → ensure CORS_ORIGINS is correct
-- AI upload errors → ensure pdf-parse and mammoth are installed
+### Troubleshooting
 
-## 10) Team Responsibilities (Milestone 1)
+- **Database unavailable:** verify `MONGO_URI`, database credentials, and Atlas network access.
+- **401 responses:** send a valid JWT in the Authorization header.
+- **CORS errors:** include the frontend origin in `CORS_ORIGINS`.
+- **AI errors:** check the API key, provider quota, and backend logs.
+- **Mobile network errors:** use a LAN-accessible backend URL rather than `localhost` on a physical phone.
 
-- Rony — server infra
-- Aisha — auth models & routes
-- Davor — auth controller
-- Sandra — deck/card models
-- Tugo — deck & card feature implementation
-### Status: Milestone 1 completed.
-## 11) Contributing
-```gpsql
-git checkout -b feature/<name>
-git commit -m "feat: description"
-git push -u origin feature/<name>
-```
-## 12) Current Milestone (Completed)
+## Credits
 
-- Login / register
-- Deck CRUD
-- Card CRUD
-- Review system (SM‑2)
-- AI text → flashcards
-- AI PDF/DOCX → flashcards
-- Next-due scheduling
-- Modern UI + Tailwind
-- Deck due-badge + progress indicators
+MindDeck was developed as a team project. Initial milestone contributions documented in the original project notes include **Rony** (server infrastructure), **Aisha** (authentication models and routes), **Davor** (authentication controller), **Sandra** (deck and card models), and **Tugo** (deck and card functionality). Additional work and contributions remain represented in the Git history.
 
-## 13) Next (Optional) Milestone
+## License
 
-- Mobile polish + offline mode
-- Voice input / TTS card reading
-- Export/import decks
-- Social/public decks
-- Analytics / streak system
+[MIT](LICENSE). Contributions and bug reports are welcome via [GitHub Issues](https://github.com/Tuguldurs526/MindDeck/issues).
 
-To download this as README.md, copy the content above into a new file and save it with the .md extension.11.9sthen you just give me docx file with all of this in md formatMinddeck
-Monorepo for Minddeck — an AI‑powered spaced‑repetition flashcard system for Web and Mobile.
-👉 Looking for the product overview?
-Check the MindDeck MVP one‑pager.
-**Apps**
+---
 
-- Server — Express + TypeScript + Mongoose + JWT (apps/server)
-- Web — Next.js + Tailwind + AI card generation (apps/web)
-- Mobile — Expo / React Native (apps/mobile)
-- Shared — Types + tiny HTTP client (packages/shared-*)
+<div align="center"><sub>Learn deliberately. Remember longer.</sub></div>
